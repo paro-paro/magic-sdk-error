@@ -10,8 +10,8 @@ import {
 } from "viem";
 import { celoSepolia } from "viem/chains";
 
-const publicKey = "YOUR_MAGIC_PUBLIC_KEY";
-const alchemyKey = "YOUR_ALCHEMY_KEY";
+const publicKey = "";
+const alchemyKey = "";
 
 const magic = new Magic(publicKey, {
     network: {
@@ -25,9 +25,21 @@ const publicClient = createPublicClient({
     transport: http(`https://celo-sepolia.g.alchemy.com/v2/${alchemyKey}`),
 });
 
+const rpcInterceptor = new Proxy(magic.rpcProvider, {
+    get(target, prop, receiver) {
+        if (prop === "request") {
+            return (args: { method: string; params?: any[] }) => {
+                console.log("[magic rpc]", args.method, args.params);
+                return target.request(args);
+            };
+        }
+        return Reflect.get(target, prop, receiver);
+    },
+});
+
 const walletClient = createWalletClient({
     chain: celoSepolia,
-    transport: custom(magic.rpcProvider),
+    transport: custom(rpcInterceptor),
 });
 
 const email = ref("");
@@ -74,8 +86,8 @@ async function sendTransaction() {
     if (address.value) {
         const hash = await walletClient.sendTransaction({
             account: address.value,
-            to: "0x0188CeE01089eE02EB90D7f7f11b7abbcf39A185", // sending to self as demo
-            value: parseEther("0.001"),
+            to: "0x0188CeE01089eE02EB90D7f7f11b7abbcf39A185",
+            value: parseEther("0.1"),
         });
         console.log("tx hash:", hash);
         await publicClient.waitForTransactionReceipt({ hash });
